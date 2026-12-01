@@ -1,0 +1,50 @@
+# Sistema de revision ortografica en contenedores.
+# Levantar: docker compose up -d --build
+# Escalar:  docker compose up -d --scale modelo=2 --scale api=2
+services:
+  modelo:
+    build: { context: ., dockerfile: Dockerfile.modelo }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/ping')"]
+      interval: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
+  api:
+    build: { context: ., dockerfile: Dockerfile.api }
+    environment:
+      BACKEND: http
+      MODELO_URL: http://modelo:8080
+      API_KEY: ${API_KEY:?Define API_KEY en el archivo .env}
+      LIMITE_POR_MINUTO: ${LIMITE_POR_MINUTO:-60}
+      MAX_MB: ${MAX_MB:-5}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/salud')"]
+      interval: 10s
+      retries: 5
+    depends_on:
+      modelo:
+        condition: service_healthy
+
+  gateway:
+    build: { context: ./gateway }
+    environment:
+      HTTPS_PUBLICO: "8443"
+    ports: ["8443:443", "8081:80"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  dashboard:
+    build: { context: ., dockerfile: Dockerfile.dashboard }
+    environment:
+      API_URL: http://api:8000
+      API_KEY: ${API_KEY:?Define API_KEY en el archivo .env}
+    ports: ["8501:8501"]
+    depends_on:
+      api:
+        condition: service_healthy

@@ -1,0 +1,12 @@
+FROM python:3.13-slim
+WORKDIR /app
+RUN pip install --no-cache-dir \
+    fastapi==0.165.0 \
+    uvicorn==0.54.0 \
+    python-multipart==0.0.32 \
+    pillow==12.3.0 \
+    requests==2.32.5
+COPY app/__init__.py app/api.py ./app/
+ENV PYTHONPATH=/app
+EXPOSE 8000
+CMD ["uvicorn", "app.api:crear_app_desde_entorno", "--factory", "--host", "0.0.0.0", "--port", "8000"]
